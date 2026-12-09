@@ -189,6 +189,13 @@ const EXCLUDE_STORAGE_KEY = "nikke_union_tetris_excluded_v1";
 /** 🆕 `UNION-HARD-PLAN-FORCED`(2026-12-09 · 사용자 「이 멤버는 무조건 포함」 + 선택 «입력한 칸 전부 사용» · «같은 이름이면 그 줄을 꼭») — 필수 멤버(openid) 저장 키 · 글자 모양 = ㉴ 와 같다. */
 const FORCED_STORAGE_KEY = "nikke_union_tetris_forced_v1";
 
+/** 🆕 `-REMAIN` 억 글자 부호 뒤집기(목표 남은 HP ↔ 오버딜) — 빈 칸 = 빈 칸 · 「-」 만 = 「-」(못 읽는 글자 그대로) · 「0」 ↔ 「-0」(둘 다 0). */
+function flipSign(t: string): string {
+  const s = t.trim();
+  if (s === "" || s === "-") return s;
+  return s.startsWith("-") ? s.slice(1) : `-${s}`;
+}
+
 type Err = { text: string; issues: string[] };
 /** 🔄 `-MODAL` ③ · ④ 모달 상태 — `values` = 보스(속성 코드) → 억 글자(친 그대로) · `error` = 저장 실패 한 줄(입력을 바꾸면 걷힌다). 「수정」은 `openid` · `name` 이 고정이다. */
 type Editor = { mode: "add" | "edit"; openid: string | null; name: string; values: Record<string, string>; error: string | null };
@@ -200,7 +207,10 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
   const [savedList, setSavedList] = useState<HardMockView[]>(data.saved);
   const [sizes, setSizes] = useState<Record<string, HardBossClass | null>>(() => Object.fromEntries(dataBosses.map((b) => [b.elementId, b.size])));
   /** 🔄 `UNION-HARD-PLAN-OVERKILL`(2026-12-08 · 🗑 ~~여유율 %~~) — 오버딜 칸 글자(억 · 앞 「-」 허용 · 처음 「0」). */
-  const [overkillText, setOverkillText] = useState("0");
+  /** 🆕 `UNION-HARD-PLAN-REMAIN`(2026-12-09 · 사용자 「오버딜 말고 남은 HP라고 표현하고 -30억 하면 -30억 정도로 계산」 + 이름 «목표 남은 HP») —
+   *  칸 글자 = 목표 남은 HP(억 · −30 = 남은 HP −30억 내외) · 계산 · 저장은 그대로 «오버딜» 글자(부호만 뒤집는다 — `overkillText`) ⇒ 옛 저장 결과도 그대로 읽힌다. */
+  const [remainText, setRemainText] = useState("0");
+  const overkillText = flipSign(remainText);
   /** 🆕 `-STAGE` ① 고른 단계(처음 = 1단계 · 저장 안 함). */
   const [stage, setStage] = useState<1 | 2 | 3>(1);
   /** 🆕 `-STAGE` ②③ 고친 HP(단계 × 속성 → 억 글자 · 친 그대로) · 이름(속성 → 글자) — 없으면 기본값 · 복원 = 마운트 뒤 · 쓰기 = `chooseEdits`. */
@@ -670,7 +680,7 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
     const restoredResult = hardPlanResultOf(readStored(HARD_PLAN_RESULT_STORAGE_KEY), { unionId, seasonId });
     if (restoredResult) {
       setStage(restoredResult.stage);
-      setOverkillText(restoredResult.overkillText);
+      setRemainText(flipSign(restoredResult.overkillText));
       setResult({ key: restoredResult.key, plan: restoredResult.plan });
     }
     /* 🆕 `-CHOOSE` 포함 칸 복원 — 저장본이 없고 결과만 있으면(이 판 이전 저장) 그 결과의 배정 칸. */
@@ -798,14 +808,18 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
               onChange={(code) => chooseStage(Number(code) as 1 | 2 | 3)}
             />
             <label className="flex items-center gap-1.5 text-xs font-medium text-ink-muted">
-              오버딜
-              {/* 🔄 `-OVERKILL` 억 글자(50 = 남은 HP −50억 내외 · −50 = +50억 내외) · 「-」 를 쳐야 하니 `inputMode` 를 안 준다(모바일 숫자 자판엔 「-」 가 없다) ·
+              목표 남은 HP
+              {/* 🔄 `-REMAIN` 목표 남은 HP 억 글자(−30 = 남은 HP −30억 내외 · 30 = +30억 내외 — 계산엔 부호를 뒤집어 오버딜로) · 🗑 ~~`-OVERKILL` 오버딜(50 = 남은 HP −50억)~~ · 「-」 를 쳐야 하니 `inputMode` 를 안 준다(모바일 숫자 자판엔 「-」 가 없다) ·
                   🔄 `-AUTOSOLVE` 결과가 있으면 바꿀 때마다 다시 계산(사용자 「여유율을 바꾸면 테두리가 사라지네」 — 낡은 결과로 걷히던 것). */}
               <Input
                 unsized
-                value={overkillText}
+                value={remainText}
                 onChange={(e) => {
-                  setOverkillText(e.currentTarget.value);
+                  /* 🆕 사용자 「오버딜에 마이너스랑 숫자만 입력되게」(2026-12-09) — 맨 앞 「-」 하나 + 숫자만 남긴다(쉼표 · 소수점 · 글자는 버린다). */
+                  const raw = e.currentTarget.value;
+                  const next = (raw.trimStart().startsWith("-") ? "-" : "") + raw.replace(/\D/g, "");
+                  if (next === remainText) return;
+                  setRemainText(next);
                   if (result !== null) autoSolve.current = true;
                 }}
                 aria-invalid={overkill === null}

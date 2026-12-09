@@ -344,7 +344,7 @@ export function hardPlanCopyText(plan: HardPlanView, o: { seasonId: number }): s
    화면이 그대로 보인다(빨간 한 줄) · 🔑 안내 문구가 아니라 «실패 결과»다. 입력 저장 사유는 그쪽 글자(`HARD_MOCK_ERROR_TEXT`)를 그대로 쓴다. */
 export const HARD_PLAN_ERROR_TEXT: Record<Exclude<HardPlanReason, HardMockReason>, string> = {
   bosses: "보스 값이 올바르지 않습니다.",
-  overkill: `오버딜은 -${HARD_PLAN_OVERKILL_MAX_EOK.toLocaleString("en-US")}~${HARD_PLAN_OVERKILL_MAX_EOK.toLocaleString("en-US")} 사이 숫자입니다.`,
+  overkill: `목표 남은 HP는 -${HARD_PLAN_OVERKILL_MAX_EOK.toLocaleString("en-US")}~${HARD_PLAN_OVERKILL_MAX_EOK.toLocaleString("en-US")} 사이 숫자입니다.`,
   limit: "1단계 계산 입력이 상한을 넘습니다.",
   input: "계산 입력이 올바르지 않습니다.",
   solve: "계산하지 못했습니다.",
