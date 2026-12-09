@@ -1,0 +1,27 @@
+/* 계산 워커 — 풀이(동기 wasm · 최악 ≈ 2초)가 화면을 멈추지 않게 따로 돈다.
+   본 사이트의 서버 액션 `solveUnionHardPlan` 의 «계산» 부분과 같은 호출(1단계만 · `HARD_DEFAULT_LEVELS`). */
+import { HARD_DEFAULT_LEVELS, HardPlanInputError, solveHardPlan } from "@/lib/unionHardPlan";
+import { hardPlanCellsOf, hardPlanOverkillWonOf, hardPlanSolveBossesOf, hardPlanViewOf, type HardPlanRequestBoss } from "@/lib/unionHardPlanView";
+import type { HardMockCell } from "@/lib/unionHardMock";
+
+export type SolveJob = { id: number; overkill: string; bosses: HardPlanRequestBoss[]; cells: HardMockCell[] };
+export type SolveReply =
+  | { id: number; ok: true; plan: ReturnType<typeof hardPlanViewOf> }
+  | { id: number; ok: false; kind: "input"; issues: string[] }
+  | { id: number; ok: false; kind: "solve"; message: string };
+
+self.onmessage = async (ev: MessageEvent<SolveJob>) => {
+  const { id, overkill, bosses, cells } = ev.data;
+  try {
+    const solveBosses = hardPlanSolveBossesOf(bosses);
+    const plan = await solveHardPlan(hardPlanCellsOf(cells), solveBosses.bosses, {
+      levels: HARD_DEFAULT_LEVELS, overkill: hardPlanOverkillWonOf(overkill), bossHp: solveBosses.bossHp,
+    });
+    (self as unknown as Worker).postMessage({ id, ok: true, plan: hardPlanViewOf(plan) } satisfies SolveReply);
+  } catch (e) {
+    const reply: SolveReply = e instanceof HardPlanInputError
+      ? { id, ok: false, kind: "input", issues: e.issues }
+      : { id, ok: false, kind: "solve", message: e instanceof Error ? e.message : String(e) };
+    (self as unknown as Worker).postMessage(reply);
+  }
+};
