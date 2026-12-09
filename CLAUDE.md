@@ -29,6 +29,7 @@ NIKKE 유니온 레이드 «하드 계획»(테트리스) 화면만 떼어 낸 �
 | `src/lib/unionHardPlan.ts` | 계산 모듈(원본 그대로 + `loadHighs` 가 wasm 주소를 `highs/runtime?url` 로 넘긴다) |
 | `src/lib/unionHardPlanOnePerName.ts` · `unionHardDup.ts` | 이 저장소 전용 — 같은 이름 멤버를 다른 조합으로 또 추가(`manual:<닉>#2` …) · 계산은 이름마다 한 멤버만(조합마다 계산 모듈을 돌려 가장 좋은 결과 · N 은 칸 전체 평균으로 고정 — 계산 모듈 `avgHit` 옵션) |
 | `src/lib/unionHardPlanForced.ts` | 이 저장소 전용 — 「필수」 줄의 칸을 계산 전에 전부 배정 · 보스 HP 에서 빼고 나머지로 계산(`solveHardPlanOnePerName`) · 결과를 원래 HP 로 다시 잰다 · 워커 입구 |
+| `src/lib/unionHardPlanSoft.ts` | 이 저장소 전용 · 워커 입구 — 목표 남은 HP 가 음수면 «가까울수록 좋게»(보스는 반드시 잡고 · Σ\|넣은 딜 − HP − 오버딜\| + N × 공격 수 최소) · 보스별 오버딜 사다리(0~목표 5칸)로 여러 판 돌려 고른다 · 0 이상이면 `solveHardPlanForced` 한 번 |
 | `src/lib/unionHardPlanView.ts` · `unionHardMock.ts` · `unionElement.ts` · `utils/format.ts` | 보기 · 입력 검사 · 속성 · 억 표기(원본 그대로) |
 | `src/components/ui/*` · `src/index.css` | UI 부품 · 테마 토큰(본 사이트 라이트 테마 값) |
 | `public/icons/element/*.png` | 속성 아이콘(게임 이미지 · 사용자가 넣기로 정함) — 주소는 `import.meta.env.BASE_URL` 을 붙인다 |
