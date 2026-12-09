@@ -32,7 +32,7 @@ NIKKE 유니온 레이드 «하드 계획»(테트리스) 화면만 떼어 낸 �
 | `src/components/ui/*` · `src/index.css` | UI 부품 · 테마 토큰(본 사이트 라이트 테마 값) |
 | `public/icons/element/*.png` | 속성 아이콘(게임 이미지 · 사용자가 넣기로 정함) — 주소는 `import.meta.env.BASE_URL` 을 붙인다 |
 
-- 브라우저 저장 키: 칸 `nikke_union_tetris_cells_v1` · 그 밖(고른 멤버 · 포함 칸 · 결과 · 고친 HP/이름)은 원본 화면의 키 그대로.
+- 브라우저 저장 키: 칸 `nikke_union_tetris_cells_v1` · 제외한 멤버 `nikke_union_tetris_excluded_v1`(이 저장소 전용) · 그 밖(고른 멤버 · 포함 칸 · 결과 · 고친 HP/이름)은 원본 화면의 키 그대로.
 - 출처 = nikkesite(`/home/myhomemyhome/project/nikkesite` · 별도 저장소) — 🔴 그 폴더는 고치지 않는다(다른 세션 몫). 코드는 «복사본»이라 한쪽 수정이 다른 쪽에 안 따라간다.
 
 ## 배포

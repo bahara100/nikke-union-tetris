@@ -184,6 +184,9 @@ function writeStored(key: string, text: string): void {
   }
 }
 
+/** 🆕 `UNION-HARD-PLAN-EXCLUDE`(2026-12-09 · 사용자 「멤버별 딜에서 제외 기능」 · nikke-union-tetris 전용) — 제외한 멤버(openid) 저장 키 · 글자 모양 = ㉴ 고른 멤버와 같다(`hardPlanPickText` · `hardPlanPickOf`). */
+const EXCLUDE_STORAGE_KEY = "nikke_union_tetris_excluded_v1";
+
 type Err = { text: string; issues: string[] };
 /** 🔄 `-MODAL` ③ · ④ 모달 상태 — `values` = 보스(속성 코드) → 억 글자(친 그대로) · `error` = 저장 실패 한 줄(입력을 바꾸면 걷힌다). 「수정」은 `openid` · `name` 이 고정이다. */
 type Editor = { mode: "add" | "edit"; openid: string | null; name: string; values: Record<string, string>; error: string | null };
@@ -224,6 +227,8 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
    *  계산 성공 = 1단 배정 칸으로 바뀐다 · 칸 클릭 = 그 칸만 넣고 뺀다(🔴 다시 계산하지 않는다 — 사용자 선택 «손으로 고치기») · 새로고침에도 산다(복원 effect · `chooseChosen`).
    *  🗑 ~~`-MODAL` ⑤ 미반영 칸(`off` · 취소선 · 계산 요청에서 빼기 · 누르면 자동 재계산)~~ — 사용자 선택 «미반영 없앤다». */
   const [chosen, setChosen] = useState<ReadonlySet<string> | null>(null);
+  /** 🆕 `-EXCLUDE` 제외한 멤버(openid) — 계산 요청 · 크기 셈에서 빠진다 · 고르기 · 칸 토글이 잠긴다 · 새로고침에도 산다(복원 effect · `chooseExcluded`). */
+  const [excluded, setExcluded] = useState<ReadonlySet<string>>(() => new Set<string>());
   const listId = useId();
   /** 🔄 `-MODAL` 저장 «뒤» 걷기가 읽는 지금 집합 — 저장을 기다리는 사이 사용자가 바꾼 고르기 · 반영을 옛 집합으로 덮지 않게(처리기 닫힘의 값은 누른 때의 것이다). */
   const latest = useRef({ picked, chosen });
@@ -253,7 +258,8 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
   const includedKeys = new Set(includedCells.map((c) => c.key));
   /* 🔄 `UNION-HARD-PLAN-ASSIGN`(2026-12-08 · 사용자 「계산을 누르면 오른쪽에 등록된 멤버들의 딜량을 토대로 계산」) — 🔴 계산 요청 · 크기 셈 = 오른쪽 «등록된 멤버 전부» ∧ 반영 칸(고르기와 무관) ·
      🗑 ~~고른 멤버 ∧ 반영 칸(`-PICK` · 아무도 안 고르면 「계산」 잠김)~~. 고르기(체크)는 이제 «계산에 쓴 멤버» 표시 + 딜표 줄이다(계산이 성공하면 쓴 멤버로 바뀐다 — `solve`). */
-  const solveCells = cells;
+  /* 🆕 `-EXCLUDE` 제외한 멤버의 칸은 계산 요청 · 크기 셈에서 뺀다. */
+  const solveCells = cells.filter((c) => !excluded.has(c.openid));
   const load = hardPlanLoadOf(solveCells.map((c) => ({ openid: c.openid, damage: c.won ?? null })));
   const overLimit = load.members > limits.members || load.cells > limits.cells;
   const overkill = hardPlanOverkillTextOf(overkillText);
@@ -303,7 +309,9 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
   });
   const canSolve = busy === null && request !== null && load.cells > 0 && !overLimit;
   /** 🔄 `-PICK` 머리 전체 체크박스 상태 — 전부 = 체크 · 일부 = indeterminate · 없음 = 둘 다 아님(새 줄이 생기면 «전부»가 «일부»가 된다 — 새 줄은 안 고른 채) · 🔄 `-MODAL` 모집단 = 보이는 줄. */
-  const allPicked = shownRows.length > 0 && pickedRows.length === shownRows.length;
+  /* 🆕 `-EXCLUDE` 전체 체크 모집단 = 제외 안 한 보이는 줄. */
+  const activeRows = shownRows.filter((r) => !excluded.has(r.openid));
+  const allPicked = activeRows.length > 0 && activeRows.every((r) => picked.has(r.openid));
   const somePicked = pickedRows.length > 0 && !allPicked;
   /* 🔄 `-SHEET` 딜표 — HP = 크기(서버 판정 · 판정 못 한 보스는 토글)의 1단 HP · 🔄 `-PICK` 줄 = 고른 줄(위 한 곳 · 오른쪽 표 차례 · 🗑 ~~입력 표 줄 전부~~).
      🔄 `-ENTERED` 칸 = 고른 칸(위 같은 절 · 계산 요청과 같은 집합 · 🔄 `-MODAL` 반영 칸만)의 넣은 딜 그대로 · 남은 HP = HP − 보이는 칸 합 — 🔴 결과(`plan`)를 넘기지 않는다(계산 전 · 뒤 · 낡은 결과 모두 같은 값 ·
@@ -446,7 +454,20 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
     pickWithCells(next);
   };
   /** 🔄 `-PICK` 머리 전체 체크박스 — 일부 · 없음 → 전부 · 전부 → 없음(🔄 `-MODAL` 보이는 줄). */
-  const togglePickAll = () => pickWithCells(allPicked ? new Set<string>() : new Set<string>(shownRows.map((r) => r.openid)));
+  const togglePickAll = () => pickWithCells(allPicked ? new Set<string>() : new Set<string>(activeRows.map((r) => r.openid)));
+  /** 🆕 `-EXCLUDE` 멤버 제외 ↔ 포함 — 저장소 쓰기는 여기 한 곳 · 제외하면 그 멤버를 고르기 · 포함 칸에서도 뺀다 · 결과가 있으면 다시 계산(`-AUTOSOLVE`). */
+  const toggleExclude = (openid: string) => {
+    const next = new Set<string>(excluded);
+    if (next.has(openid)) next.delete(openid);
+    else {
+      next.add(openid);
+      if (picked.has(openid)) choosePicked(new Set([...picked].filter((id) => id !== openid)));
+      if (chosen !== null) chooseChosen(new Set([...chosen].filter((key) => cells.find((c) => c.key === key)?.openid !== openid)));
+    }
+    writeStored(EXCLUDE_STORAGE_KEY, hardPlanPickText({ unionId, seasonId, openids: next }));
+    setExcluded(next);
+    if (result !== null) autoSolve.current = true;
+  };
 
   /** 🔄 `-MODAL` 저장 성공 뒤 — 저장본 = 돌려받은 칸 · 새 openid 는 줄을 끝에 더한다(수동 줄 · 안 고른 채) ·
    *  고른 집합 · 미반영 집합에서 이제 저장본에 없는 멤버 · 칸을 걷는다(바뀔 때만 쓴다 — 「삭제」 · 비운 칸 · 붙여넣기 빈 셀 · 다시 넣은 칸은 반영으로 시작). */
@@ -609,6 +630,9 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
   useEffect(() => {
     const restored = hardPlanPickOf(readStored(HARD_PLAN_PICK_STORAGE_KEY), { unionId, seasonId, rows: shownRows });
     if (restored.size > 0) setPicked(restored);
+    /* 🆕 `-EXCLUDE` 제외한 멤버 복원(같은 규칙 — 보이는 줄에 없는 openid 는 버린다). */
+    const restoredExcluded = hardPlanPickOf(readStored(EXCLUDE_STORAGE_KEY), { unionId, seasonId, rows: shownRows });
+    if (restoredExcluded.size > 0) setExcluded(restoredExcluded);
     /* 🆕 `-STAGE` ④ 고친 HP · 이름 복원(같은 규칙 — 유니온 · 시즌이 같은 저장본만 · 못 읽는 값은 버린다). */
     setEdits(hardPlanEditsOf(readStored(HARD_PLAN_EDIT_STORAGE_KEY), { unionId, seasonId }));
     /* 🆕 `UNION-HARD-PLAN-RESULT-KEEP` 계산 결과 복원(사용자 「새로고침하니까 … 테두리가 사라져」) — 단계 · 오버딜 글자도 그 결과의 것으로(요청 글자가 맞아야 테두리 · 배정이 보인다 · 칸이 바뀌었으면 낡은 결과 = 안 보임). */
@@ -938,11 +962,11 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
             </thead>
             <tbody className="divide-y divide-line-soft">
               {shownRows.map((r) => (
-                <tr key={r.openid} data-openid={r.openid}>
+                <tr key={r.openid} data-openid={r.openid} data-excluded={excluded.has(r.openid) ? "" : undefined} className={excluded.has(r.openid) ? "opacity-45" : undefined}>
                   <td className="whitespace-nowrap px-2 py-1.5 text-left font-medium text-ink">
                     <div className="flex w-[5.5rem] items-center">
                       <label className={PICK_LABEL}>
-                        <input type="checkbox" checked={picked.has(r.openid)} onChange={() => togglePick(r.openid)} className={PICK_BOX} />
+                        <input type="checkbox" checked={picked.has(r.openid)} disabled={excluded.has(r.openid)} onChange={() => togglePick(r.openid)} className={PICK_BOX} />
                         <span className="min-w-0 truncate" title={r.nickname}>{r.nickname}</span>
                         {/* 🆕 `-ONE-PER-NAME` 같은 이름의 두 번째 조합부터 번호(#2 · #3 …). */}
                         {hardDupIndexOf(r.openid, r.nickname) !== null && (
@@ -964,8 +988,9 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
                             type="button"
                             aria-pressed={isUsed}
                             data-used={isUsed ? "" : undefined}
+                            disabled={excluded.has(r.openid)}
                             onClick={() => toggleCell(key)}
-                            className={`${VAL_BTN} text-ink ${isUsed ? "border-brand" : "border-transparent"}`}
+                            className={`${VAL_BTN} text-ink disabled:hover:bg-transparent ${isUsed ? "border-brand" : "border-transparent"} ${excluded.has(r.openid) ? "line-through" : ""}`}
                           >
                             {hardPlanEokText(won)}
                           </button>
@@ -974,6 +999,11 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
                     );
                   })}
                   <td className="whitespace-nowrap py-1.5 pl-1 text-right">
+                    {/* 🆕 `-EXCLUDE` 제외 ↔ 포함(계산에서 빼기 · 지우지 않는다). */}
+                    <button type="button" aria-pressed={excluded.has(r.openid)} data-exclude="" onClick={() => toggleExclude(r.openid)} disabled={busy !== null}
+                      className={`${ROW_BTN} hover:bg-brand-soft hover:text-ink`}>
+                      {excluded.has(r.openid) ? "포함" : "제외"}
+                    </button>
                     <button type="button" onClick={() => openEdit(r)} disabled={busy !== null} className={`${ROW_BTN} hover:bg-brand-soft hover:text-ink`}>
                       수정
                     </button>
