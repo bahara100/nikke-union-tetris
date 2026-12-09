@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          # 잠금 파일(pnpm-lock.yaml)이 생기면 `cache: pnpm` 을 다시 켠다 — 없으면 이 단계가 실패한다.
       - run: pnpm install --no-frozen-lockfile
       - run: pnpm build
         env:
