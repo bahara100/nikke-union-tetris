@@ -1,4 +1,4 @@
-# nikke-tetris
+# nikke-union-tetris
 
 NIKKE 유니온 레이드 «하드 계획»(테트리스) 화면만 떼어 낸 정적 사이트.
 서버 · DB 없이 브라우저 안에서 돈다(계산 = `highs` wasm · 저장 = 브라우저 `localStorage`).
