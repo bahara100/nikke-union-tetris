@@ -128,6 +128,9 @@ export type HardPlanOptions = {
   /** 1단계 모드 «호출 전체» 안전 시간(초 · 기본 `LV1_SAFETY_SEC` · 0.01~60) — 넘으면 그때까지의 최선(`solver.timeLimited`). 1~3단 길엔 없다(주면 입력 오류).
    *  🔑 안쪽 고리(보스 하나 · 맞바꿈 후보 하나 · 칸 수 한 단 · HiGHS 남은 시간)까지 본다 — 넘긴 뒤엔 진행 중인 한 단위 + 검산 · 결과 만들기만 돈다(`HARD_LV1_FINISH_SEC`). */
   timeLimitSec?: number;
+  /** 🆕 `UNION-HARD-PLAN-ONE-PER-NAME`(2026-12-09 · nikke-union-tetris 전용) — N(평균 1타 딜) 덮어쓰기(1단계 모드만 · 1 이상 bigint).
+   *  같은 이름 멤버 중 하나만 고르는 조합 계산(`unionHardPlanOnePerName`)이 조합마다 «같은 N» 으로 재야 환산 목표 V 를 서로 맞댈 수 있다. 안 주면 이 호출 입력의 칸 평균. */
+  avgHit?: bigint;
 };
 
 export type HardPlanHit = {
@@ -424,6 +427,10 @@ function normalize(cellsIn: readonly HardCellInput[], bossesIn: readonly HardBos
     const tl = opt.timeLimitSec;
     if (tl !== undefined && (typeof tl !== "number" || !Number.isFinite(tl) || tl < 0.01 || tl > 60)) issues.push(`시간 상한은 0.01~60초(받음 ${tl})`);
   } else if (K === 3 && opt.timeLimitSec !== undefined) issues.push("1~3단 길엔 호출 전체 시간 상한이 없다 — timeLimitSec 를 주지 말 것");
+  if (opt.avgHit !== undefined) {
+    if (K !== 1) issues.push("N 덮어쓰기는 1단계 모드 전용 — avgHit 를 주지 말 것");
+    else if (typeof opt.avgHit !== "bigint" || opt.avgHit < BigInt(1) || Number(opt.avgHit) > MAX_DAMAGE) issues.push(`N 덮어쓰기는 1~${MAX_DAMAGE} bigint(받음 ${String(opt.avgHit)})`);
+  }
   const tie = K === 1 ? BigInt(0) : opt.leakTie ?? HARD_LEAK_TIE;
   if (typeof tie !== "bigint" || tie < BigInt(0) || Number(tie) > MAX_HP) issues.push("동률 폭이 범위 밖");
   const table = opt.hpTable ?? HARD_HP;
@@ -498,7 +505,7 @@ function normalize(cellsIn: readonly HardCellInput[], bossesIn: readonly HardBos
   };
   if (ctx.K === 1) {
     // 🔑 1단계 모드 환산 목표(A-31) — N = 입력 칸 딜 평균(이 호출 입력에서 · 빈 칸 · 0 제외) · 안쪽 비용의 «공격 1회 값».
-    ctx.avgHit = avgHitOf(cells);
+    ctx.avgHit = opt.avgHit ?? avgHitOf(cells);
     ctx.atkW = ctx.avgHit === null ? 0 : Number(ctx.avgHit);
   }
   for (const B of bosses) for (let s = 0; s < 3; s++) B.cMin.push(minCountOf(ctx, B.cells, B.tN[s]));

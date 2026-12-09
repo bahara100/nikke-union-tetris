@@ -1,6 +1,8 @@
 /* 계산 워커 — 풀이(동기 wasm · 최악 ≈ 2초)가 화면을 멈추지 않게 따로 돈다.
-   본 사이트의 서버 액션 `solveUnionHardPlan` 의 «계산» 부분과 같은 호출(1단계만 · `HARD_DEFAULT_LEVELS`). */
-import { HARD_DEFAULT_LEVELS, HardPlanInputError, solveHardPlan } from "@/lib/unionHardPlan";
+   본 사이트의 서버 액션 `solveUnionHardPlan` 의 «계산» 부분과 같은 호출(1단계만 · `HARD_DEFAULT_LEVELS`).
+   🔄 같은 이름 멤버는 하나만 쓴다(`solveHardPlanOnePerName` — 이 저장소 전용 · 같은 이름이 없으면 원래 계산 그대로). */
+import { HARD_DEFAULT_LEVELS, HardPlanInputError } from "@/lib/unionHardPlan";
+import { solveHardPlanOnePerName } from "@/lib/unionHardPlanOnePerName";
 import { hardPlanCellsOf, hardPlanOverkillWonOf, hardPlanSolveBossesOf, hardPlanViewOf, type HardPlanRequestBoss } from "@/lib/unionHardPlanView";
 import type { HardMockCell } from "@/lib/unionHardMock";
 
@@ -14,7 +16,7 @@ self.onmessage = async (ev: MessageEvent<SolveJob>) => {
   const { id, overkill, bosses, cells } = ev.data;
   try {
     const solveBosses = hardPlanSolveBossesOf(bosses);
-    const plan = await solveHardPlan(hardPlanCellsOf(cells), solveBosses.bosses, {
+    const plan = await solveHardPlanOnePerName(hardPlanCellsOf(cells), solveBosses.bosses, {
       levels: HARD_DEFAULT_LEVELS, overkill: hardPlanOverkillWonOf(overkill), bossHp: solveBosses.bossHp,
     });
     (self as unknown as Worker).postMessage({ id, ok: true, plan: hardPlanViewOf(plan) } satisfies SolveReply);

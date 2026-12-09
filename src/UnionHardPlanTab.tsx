@@ -107,9 +107,10 @@ import { Input } from "@/components/ui/Field";
 import { ELEMENT_COLOR, ELEMENT_COLOR_FALLBACK, ELEMENT_ICON } from "@/lib/constants";
 import { elementKeyOf, unionElementLabel, weakElementOf } from "@/lib/unionElement";
 import {
-  hardMockCellKey, hardMockEokToWon, hardMockWonToEok,
+  hardMockCellKey, hardMockEokToWon, hardMockNicknameOf, hardMockWonToEok,
   type HardMockCellInput, type HardMockView,
 } from "@/lib/unionHardMock";
+import { hardDupIndexOf, hardDupOpenidOf } from "@/lib/unionHardDup";
 import {
   hardPlanEokText, hardPlanFail, hardPlanLeftText, hardPlanLoadOf, hardPlanMemberOf, hardPlanOverkillTextOf, hardPlanOffText,
   hardPlanMaskName, hardPlanPickOf, hardPlanPickText, hardPlanRowsOf, hardPlanSheetOf,
@@ -327,7 +328,17 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
   const editBad = new Set(bosses.filter((_, j) => editWon[j] === undefined).map((b) => b.elementId));
   const editFilled = editWon.filter((w) => typeof w === "string").length;
   /* 이름 → 멤버 = 붙여넣기와 같은 매칭(`hardPlanMemberOf` · 모집단 = 멤버 줄 전부 · 이미 추가 = 보이는 줄). */
-  const member = editor?.mode === "add" ? hardPlanMemberOf(editor.name, { rows, added: shownIds }) : null;
+  /* 🆕 `UNION-HARD-PLAN-ONE-PER-NAME`(사용자 「동일한 이름의 멤버라도 다른 조합으로 또 딜량을 입력」) — 이미 있는 이름(이미 추가 · 같은 이름 여럿)이면
+     오류 대신 새 키(`manual:<닉>#2` …)로 또 추가한다 · 계산은 같은 이름 중 하나만 쓴다(워커 `solveHardPlanOnePerName`). */
+  const memberHit = editor?.mode === "add" ? hardPlanMemberOf(editor.name, { rows, added: shownIds }) : null;
+  const member: typeof memberHit = (() => {
+    if (!editor || !memberHit || memberHit.ok || (memberHit.reason !== "added" && memberHit.reason !== "ambiguous")) return memberHit;
+    const openid = hardDupOpenidOf(editor.name, new Set(rows.map((r) => r.openid)));
+    const nickname = hardMockNicknameOf(editor.name);
+    return openid && typeof nickname === "string"
+      ? { ok: true, openid, nickname, known: false }
+      : { ok: false, reason: "added", error: "같은 이름 멤버를 더 추가할 수 없습니다(이름이 너무 길거나 조합이 9개입니다)." };
+  })();
   /* 「수정」 = 저장본과 다른 칸만(빈 칸 = 지우기). */
   const editChanged = editId !== null ? bosses.filter((b, j) => (editWon[j] ?? null) !== (saved.get(keyOf(editId, b.elementId)) ?? null)) : [];
   const canSubmit = busy === null && editor !== null && editBad.size === 0 && editFilled > 0
@@ -795,7 +806,7 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
                     {/* 🆕 `UNION-HARD-PLAN-MASK`(2026-12-08 · 사용자 「좌측 카드칸에서 멤버 이름은 마스킹 처리 해줘. 앞자리2칸만 빼고 · 2자리인경우엔 뒤에만」) —
                         `hardPlanMaskName` 한 곳 · 🔴 `title` 에 전체 이름을 싣지 말 것(마우스를 올리면 다 보인다) · 오른쪽 표 · 모달은 그대로. */}
                     <td className="whitespace-nowrap px-2 py-1.5 text-left font-medium text-ink">
-                      <span className="block w-[4.5rem] truncate" data-sheet-name="">{hardPlanMaskName(row.nickname)}</span>
+                      <span className="block w-[4.5rem] truncate" data-sheet-name="">{hardPlanMaskName(row.nickname)}{hardDupIndexOf(row.openid, row.nickname) !== null && <span className="ml-1 text-[10px] font-normal text-ink-muted">#{hardDupIndexOf(row.openid, row.nickname)}</span>}</span>
                     </td>
                     {/* 🔄 `-USEDMARK` 왼쪽도 오른쪽과 같은 테두리(사용자 「좌측에도 사용된 딜표는 테두리 우측처럼 동일하게」) — 배정 칸(`usedKeys` 한 곳)만 `border-brand` · 그 밖 투명(자리 상시). */}
                     {row.cells.map((v, j) => {
@@ -933,8 +944,12 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
                       <label className={PICK_LABEL}>
                         <input type="checkbox" checked={picked.has(r.openid)} onChange={() => togglePick(r.openid)} className={PICK_BOX} />
                         <span className="min-w-0 truncate" title={r.nickname}>{r.nickname}</span>
+                        {/* 🆕 `-ONE-PER-NAME` 같은 이름의 두 번째 조합부터 번호(#2 · #3 …). */}
+                        {hardDupIndexOf(r.openid, r.nickname) !== null && (
+                          <span className="shrink-0 text-[10px] font-normal text-ink-muted" data-dup-index="">#{hardDupIndexOf(r.openid, r.nickname)}</span>
+                        )}
                       </label>
-                      {r.manual && <span className="ml-1.5 shrink-0 rounded-none border border-line px-1 py-px text-[10px] font-normal text-ink-muted">수동</span>}
+                      {/* 🗑 「수동」 표시 — 사용자 「이름 옆에 수동이라고 표기되는거 제거」(2026-12-09 · 이 사이트 멤버는 전부 수동이다). */}
                     </div>
                   </td>
                   {/* 🔄 `-MODAL` ⑤ 값 칸 = 읽기 전용 값(`hardPlanEokText`) · 값 있는 칸만 반영 토글 버튼(`aria-pressed` = 반영) · 미반영 = 흐리게 + 취소선 · 빈 칸은 버튼 아님. */}

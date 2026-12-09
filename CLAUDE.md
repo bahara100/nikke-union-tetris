@@ -27,6 +27,7 @@ NIKKE 유니온 레이드 «하드 계획»(테트리스) 화면만 떼어 낸 �
 | `src/actions/unionHardPlan.ts` | 본 사이트 서버 액션의 «브라우저 판» — 저장 = `localStorage` · 계산 = 웹 워커 |
 | `src/actions/solveWorker.ts` | 계산 워커(계산 모듈 1단계 · 화면이 안 멈추게) |
 | `src/lib/unionHardPlan.ts` | 계산 모듈(원본 그대로 + `loadHighs` 가 wasm 주소를 `highs/runtime?url` 로 넘긴다) |
+| `src/lib/unionHardPlanOnePerName.ts` · `unionHardDup.ts` | 이 저장소 전용 — 같은 이름 멤버를 다른 조합으로 또 추가(`manual:<닉>#2` …) · 계산은 이름마다 한 멤버만(조합마다 계산 모듈을 돌려 가장 좋은 결과 · N 은 칸 전체 평균으로 고정 — 계산 모듈 `avgHit` 옵션) |
 | `src/lib/unionHardPlanView.ts` · `unionHardMock.ts` · `unionElement.ts` · `utils/format.ts` | 보기 · 입력 검사 · 속성 · 억 표기(원본 그대로) |
 | `src/components/ui/*` · `src/index.css` | UI 부품 · 테마 토큰(본 사이트 라이트 테마 값) |
 | `public/icons/element/*.png` | 속성 아이콘(게임 이미지 · 사용자가 넣기로 정함) — 주소는 `import.meta.env.BASE_URL` 을 붙인다 |
