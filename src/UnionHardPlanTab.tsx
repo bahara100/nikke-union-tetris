@@ -374,6 +374,17 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
     delete names[elementId];
     chooseEdits({ ...edits, names }, false);
   };
+  /** 🆕 `UNION-HARD-PLAN-NAMETAB`(2026-12-09 · 사용자 「이름적고 탭누르면 1~5번의 각각 이름 칸으로 순서대로」) — 탭 = 다음 보스 이름 칸 · 시프트+탭 = 앞 칸 ·
+   *  차례 = 지금 화면 열 차례(DOM 차례) · 끝 칸에서 넘으면 브라우저 기본 이동(설정 칸 밖으로). */
+  const focusNextBossName = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
+    const all = Array.from(e.currentTarget.closest("[data-hard-plan-bosses]")?.querySelectorAll<HTMLInputElement>("[data-boss-name]") ?? []);
+    const next = all[all.indexOf(e.currentTarget) + (e.shiftKey ? -1 : 1)];
+    if (!next) return;
+    e.preventDefault();
+    next.focus();
+    next.select();
+  };
   /** 🆕 `-BOSSCFG` 열 옮기기 · 표시 속성 고르기(원래 속성이면 설정을 지운다). */
   const moveBoss = (elementId: string, dir: -1 | 1) =>
     chooseEdits({ ...edits, order: hardPlanMovedOrder(bosses.map((b) => b.elementId), elementId, dir) }, false);
@@ -699,6 +710,7 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
                     value={edits.names[b.elementId] ?? b.name}
                     onChange={(e) => setNameText(b.elementId, e.currentTarget.value)}
                     onBlur={() => dropBadName(b.elementId)}
+                    onKeyDown={focusNextBossName}
                     aria-invalid={badName}
                     className={`h-8 min-w-0 flex-1 px-1.5 text-[12px] ${badName ? "border-red-500" : ""}`}
                   />
