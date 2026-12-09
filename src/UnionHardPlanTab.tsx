@@ -186,6 +186,8 @@ function writeStored(key: string, text: string): void {
 
 /** 🆕 `UNION-HARD-PLAN-EXCLUDE`(2026-12-09 · 사용자 「멤버별 딜에서 제외 기능」 · nikke-union-tetris 전용) — 제외한 멤버(openid) 저장 키 · 글자 모양 = ㉴ 고른 멤버와 같다(`hardPlanPickText` · `hardPlanPickOf`). */
 const EXCLUDE_STORAGE_KEY = "nikke_union_tetris_excluded_v1";
+/** 🆕 `UNION-HARD-PLAN-FORCED`(2026-12-09 · 사용자 「이 멤버는 무조건 포함」 + 선택 «입력한 칸 전부 사용» · «같은 이름이면 그 줄을 꼭») — 필수 멤버(openid) 저장 키 · 글자 모양 = ㉴ 와 같다. */
+const FORCED_STORAGE_KEY = "nikke_union_tetris_forced_v1";
 
 type Err = { text: string; issues: string[] };
 /** 🔄 `-MODAL` ③ · ④ 모달 상태 — `values` = 보스(속성 코드) → 억 글자(친 그대로) · `error` = 저장 실패 한 줄(입력을 바꾸면 걷힌다). 「수정」은 `openid` · `name` 이 고정이다. */
@@ -229,6 +231,8 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
   const [chosen, setChosen] = useState<ReadonlySet<string> | null>(null);
   /** 🆕 `-EXCLUDE` 제외한 멤버(openid) — 계산 요청 · 크기 셈에서 빠진다 · 고르기 · 칸 토글이 잠긴다 · 새로고침에도 산다(복원 effect · `chooseExcluded`). */
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(() => new Set<string>());
+  /** 🆕 `-FORCED` 필수 멤버(openid) — 그 줄의 칸을 계산 전에 전부 배정한다(워커 `solveHardPlanForced`) · 제외와 함께 못 켠다 · 같은 이름은 한 줄만 · 새로고침에도 산다. */
+  const [forced, setForced] = useState<ReadonlySet<string>>(() => new Set<string>());
   const listId = useId();
   /** 🔄 `-MODAL` 저장 «뒤» 걷기가 읽는 지금 집합 — 저장을 기다리는 사이 사용자가 바꾼 고르기 · 반영을 옛 집합으로 덮지 않게(처리기 닫힘의 값은 누른 때의 것이다). */
   const latest = useRef({ picked, chosen });
@@ -286,12 +290,15 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
     const won = hpWonOf.get(b.elementId);
     return typeof won === "string" && won !== "0" ? [{ elementId: b.elementId, name: b.name, hp: won }] : [];
   });
-  const request: HardPlanSolveInput | null =
+  /* 🆕 `-FORCED` 요청에 싣는 필수 멤버 = 보이는 줄 ∧ 제외 안 한 줄(차례 = 오른쪽 표 차례 — 요청 글자가 흔들리지 않게). */
+  const forcedIds = shownRows.filter((r) => forced.has(r.openid) && !excluded.has(r.openid)).map((r) => r.openid);
+  const request: (HardPlanSolveInput & { forced: string[] }) | null =
     hpReady && solveBosses.length > 0 && overkill !== null
       ? {
           unionId,
           seasonId,
           overkill,
+          forced: forcedIds,
           bosses: solveBosses,
           cells: solveCells
             .filter((c) => typeof c.won === "string")
@@ -466,6 +473,28 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
     }
     writeStored(EXCLUDE_STORAGE_KEY, hardPlanPickText({ unionId, seasonId, openids: next }));
     setExcluded(next);
+    if (next.has(openid) && forced.has(openid)) chooseForced(new Set([...forced].filter((id) => id !== openid)));
+    if (result !== null) autoSolve.current = true;
+  };
+  /** 🆕 `-FORCED` 저장소 쓰기는 여기 한 곳. */
+  const chooseForced = (next: ReadonlySet<string>) => {
+    writeStored(FORCED_STORAGE_KEY, hardPlanPickText({ unionId, seasonId, openids: next }));
+    setForced(next);
+  };
+  /** 🆕 `-FORCED` 필수 켜기 ↔ 끄기 — 켜면 제외를 풀고 같은 이름의 다른 줄 필수를 끈다 · 결과가 있으면 다시 계산. */
+  const toggleForced = (r: HardPlanRow) => {
+    const next = new Set<string>(forced);
+    if (next.has(r.openid)) next.delete(r.openid);
+    else {
+      for (const o of shownRows) if (o.openid !== r.openid && o.nickname === r.nickname) next.delete(o.openid);
+      next.add(r.openid);
+      if (excluded.has(r.openid)) {
+        const ex = new Set([...excluded].filter((id) => id !== r.openid));
+        writeStored(EXCLUDE_STORAGE_KEY, hardPlanPickText({ unionId, seasonId, openids: ex }));
+        setExcluded(ex);
+      }
+    }
+    chooseForced(next);
     if (result !== null) autoSolve.current = true;
   };
 
@@ -633,6 +662,8 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
     /* 🆕 `-EXCLUDE` 제외한 멤버 복원(같은 규칙 — 보이는 줄에 없는 openid 는 버린다). */
     const restoredExcluded = hardPlanPickOf(readStored(EXCLUDE_STORAGE_KEY), { unionId, seasonId, rows: shownRows });
     if (restoredExcluded.size > 0) setExcluded(restoredExcluded);
+    const restoredForced = hardPlanPickOf(readStored(FORCED_STORAGE_KEY), { unionId, seasonId, rows: shownRows });
+    if (restoredForced.size > 0) setForced(restoredForced);
     /* 🆕 `-STAGE` ④ 고친 HP · 이름 복원(같은 규칙 — 유니온 · 시즌이 같은 저장본만 · 못 읽는 값은 버린다). */
     setEdits(hardPlanEditsOf(readStored(HARD_PLAN_EDIT_STORAGE_KEY), { unionId, seasonId }));
     /* 🆕 `UNION-HARD-PLAN-RESULT-KEEP` 계산 결과 복원(사용자 「새로고침하니까 … 테두리가 사라져」) — 단계 · 오버딜 글자도 그 결과의 것으로(요청 글자가 맞아야 테두리 · 배정이 보인다 · 칸이 바뀌었으면 낡은 결과 = 안 보임). */
@@ -999,6 +1030,11 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
                     );
                   })}
                   <td className="whitespace-nowrap py-1.5 pl-1 text-right">
+                    {/* 🆕 `-FORCED` 필수(그 줄의 칸을 전부 먼저 배정) — 켜지면 강조색. */}
+                    <button type="button" aria-pressed={forced.has(r.openid)} data-forced="" onClick={() => toggleForced(r)} disabled={busy !== null}
+                      className={`${ROW_BTN} ${forced.has(r.openid) ? "bg-brand text-on-brand" : "hover:bg-brand-soft hover:text-ink"}`}>
+                      필수
+                    </button>
                     {/* 🆕 `-EXCLUDE` 제외 ↔ 포함(계산에서 빼기 · 지우지 않는다). */}
                     <button type="button" aria-pressed={excluded.has(r.openid)} data-exclude="" onClick={() => toggleExclude(r.openid)} disabled={busy !== null}
                       className={`${ROW_BTN} hover:bg-brand-soft hover:text-ink`}>

@@ -98,7 +98,11 @@ export async function solveUnionHardPlan(input: unknown): Promise<HardPlanSolveR
   const load = hardPlanLoadOf(cells);
   if (load.members > limits.members || load.cells > limits.cells) return hardPlanFail("limit", { limits });
   const id = nextId++;
-  const job: SolveJob = { id, overkill, bosses, cells };
+  /* 🆕 필수 멤버(nikke-union-tetris 전용 · `UNION-HARD-PLAN-FORCED`) — 요청의 `forced`(openid 목록) 중 칸에 있는 것만 · 모양이 틀리면 무시. */
+  const ids = new Set(cells.map((c) => c.openid));
+  const rawForced = (input as { forced?: unknown }).forced;
+  const forced = Array.isArray(rawForced) ? [...new Set(rawForced.filter((v): v is string => typeof v === "string" && ids.has(v)))] : [];
+  const job: SolveJob = { id, overkill, bosses, cells, forced };
   const reply = await new Promise<SolveReply>((resolve) => {
     waiting.set(id, resolve);
     solveWorker().postMessage(job);
