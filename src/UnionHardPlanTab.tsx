@@ -114,10 +114,10 @@ import {
   hardPlanEokText, hardPlanFail, hardPlanLeftText, hardPlanLoadOf, hardPlanMemberOf, hardPlanOverkillTextOf, hardPlanOffText,
   hardPlanMaskName, hardPlanPickOf, hardPlanPickText, hardPlanRowsOf, hardPlanSheetOf,
   hardPlanAssignedCellsOf, hardPlanUsedMembersOf,
-  hardPlanBossNameOf, hardPlanEditsOf, hardPlanEditsText, hardPlanHpEditKey, hardPlanHpWonOf, hardPlanMovedOrder, hardPlanNoEdits, hardPlanOrderedOf, HARD_PLAN_WEAK_KEYS,
+  hardPlanBossNameOf, hardPlanEditsOf, hardPlanEditsText, hardPlanHpEditKey, hardPlanHpWonOf, hardPlanMovedOrder, hardPlanNoEdits, hardPlanOrderedOf, HARD_PLAN_WEAK_KEYS, HARD_PLAN_GRADES,
   HARD_PLAN_EDIT_STORAGE_KEY, HARD_PLAN_PICK_STORAGE_KEY,
   HARD_PLAN_RESULT_STORAGE_KEY, hardPlanResultOf, hardPlanResultText, HARD_PLAN_CHOSEN_STORAGE_KEY, hardPlanChosenOf,
-  type HardPlanEdits, type HardPlanRequestBoss, type HardPlanRow, type HardPlanSolveInput, type HardPlanTabData, type HardPlanView,
+  type HardPlanEdits, type HardPlanGrade, type HardPlanRequestBoss, type HardPlanRow, type HardPlanSolveInput, type HardPlanTabData, type HardPlanView,
 } from "@/lib/unionHardPlanView";
 import type { HardBossClass } from "@/lib/unionHardPlan";
 
@@ -258,8 +258,13 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
   const overkill = hardPlanOverkillTextOf(overkillText);
   /* 🆕 `-STAGE` ② 보스마다 HP 칸 — 기본 = 고른 단계 · 크기의 풀 HP(`stageHp` · 크기 미정 = 빈 칸) · 고친 글자가 있으면 그 글자(`hardPlanHpWonOf` — 빈 칸 = `null` · 못 읽음 = `undefined`).
      🔴 딜표 HP · 남은 HP · 계산 요청이 이 한 벌을 읽는다(⏹ 따로 짜기). */
+  /* 🆕 `UNION-HARD-PLAN-GRADE` 보스 크기 = 고른 등급의 크기(로드 = 보통 · 타일런트 · 헬레틱 = 큰) · 안 고른 보스 = 받은 크기(`sizes`). */
+  const sizeOf = (elementId: string): HardBossClass | null =>
+    HARD_PLAN_GRADES.find((g) => g.code === edits.grades[elementId])?.size ?? sizes[elementId] ?? null;
+  const gradeOf = (elementId: string): HardPlanGrade | null =>
+    edits.grades[elementId] ?? (sizes[elementId] === "normal" ? "lord" : sizes[elementId] === "big" ? "tyrant" : null);
   const hpCells = bosses.map((b) => {
-    const sz = sizes[b.elementId];
+    const sz = sizeOf(b.elementId);
     const fallback = sz ? data.stageHp[sz]?.[stage - 1] ?? null : null;
     const typed = edits.hp[hardPlanHpEditKey(stage, b.elementId)];
     return {
@@ -378,6 +383,12 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
     if (to === weakKeyOf(elementId)) delete elements[elementId];
     else elements[elementId] = to;
     chooseEdits({ ...edits, elements }, false);
+  };
+  /** 🆕 `UNION-HARD-PLAN-GRADE` 등급 고르기 — 그 보스의 HP 칸 = 등급 크기의 단계 풀 HP(결과가 있으면 다시 계산).
+   *  🔄 사용자 「HP를 수정했어도 보스설정에서 다시 선택하면 정해진 체력으로」 — 그 보스의 손으로 고친 HP 를 1~3단계 모두 지운다(같은 등급을 다시 눌러도). */
+  const setGrade = (elementId: string, grade: HardPlanGrade) => {
+    const hp = Object.fromEntries(Object.entries(edits.hp).filter(([key]) => !STAGE_OPTIONS.some((o) => key === hardPlanHpEditKey(Number(o.code), elementId))));
+    chooseEdits({ ...edits, grades: { ...edits.grades, [elementId]: grade }, hp }, true);
   };
   const chooseStage = (next: 1 | 2 | 3) => {
     setStage(next);
@@ -599,7 +610,7 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
      `min-w-0` 이 없으면 표의 최소 폭이 열을 밀어 가로 넘침이 생긴다 · 좁은 화면은 한 열(문서 차례 = 왼쪽 내용이 위). */
   return (
     <div className="space-y-6" data-hard-plan-root="">
-      {/* 🆕 `-BOSSCFG` 보스 설정 — 보스마다 순서(◀ ▶) · 속성(표시만) · 이름 · 차례 = 지금 열 차례(두 카드와 같다). */}
+      {/* 🆕 `-BOSSCFG` 보스 설정 — 보스마다 순서(◀ ▶) · 등급(`-GRADE`) · 속성(표시만) · 이름 · 차례 = 지금 열 차례(두 카드와 같다). */}
       <Surface className="p-5" data-hard-plan-bosses="">
         <h2 className="text-sm text-ink">보스 설정</h2>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -614,6 +625,27 @@ export function UnionHardPlanTab({ data }: { data: HardPlanTabData }) {
                     className="ml-auto rounded-none border border-line px-1.5 text-[11px] text-ink-soft hover:bg-brand-soft disabled:opacity-40">◀</button>
                   <button type="button" aria-label={`${b.name} 뒤로`} data-move="1" disabled={i === bosses.length - 1} onClick={() => moveBoss(b.elementId, 1)}
                     className="rounded-none border border-line px-1.5 text-[11px] text-ink-soft hover:bg-brand-soft disabled:opacity-40">▶</button>
+                </div>
+                {/* 🆕 `UNION-HARD-PLAN-GRADE` 등급 — 로드 · 타일런트 · 헬레틱(HP 기본값 = 등급 크기의 단계 풀 HP). */}
+                <div className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-ink-muted">
+                  등급
+                  <div role="group" aria-label={`${b.name} 등급`} data-boss-grade={gradeOf(b.elementId) ?? ""} className="flex min-w-0 flex-1 overflow-hidden border border-line">
+                    {HARD_PLAN_GRADES.map((g) => {
+                      const on = gradeOf(b.elementId) === g.code;
+                      return (
+                        <button
+                          key={g.code}
+                          type="button"
+                          aria-pressed={on}
+                          data-grade-option={g.code}
+                          onClick={() => setGrade(b.elementId, g.code)}
+                          className={`h-8 min-w-0 flex-1 truncate border-l border-line px-0.5 text-[11px] transition-colors first:border-l-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 ${on ? "bg-brand text-on-brand" : "text-ink-muted hover:bg-line-soft hover:text-ink"}`}
+                        >
+                          {g.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
                 {/* 🔄 사용자 「속성 말고 약점이라고 표기 · 속성별 아이콘도 같이」 — 아이콘 + 이름 고르기(버튼 + 목록) · 바깥으로 초점이 나가면 닫힌다. */}
                 <div className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-ink-muted">

@@ -555,9 +555,19 @@ export function hardPlanMemberOf(name: string, o: { rows: readonly HardPlanRow[]
 /** 🆕 `-BOSSCFG` 약점 키 — 사이트 공통 속성 키(`lib/constants` `ELEMENT_COLOR` · `ELEMENT_ICON` 의 키 · 그물이 맞댄다 — 이 파일은 constants 를 안 부른다). */
 export const HARD_PLAN_WEAK_KEYS: readonly string[] = ["fire", "water", "wind", "electric", "iron"];
 export const HARD_PLAN_EDIT_STORAGE_KEY = "nikkesite_union_hard_edit_v1";
-export type HardPlanEdits = { names: Record<string, string>; hp: Record<string, string>; order: string[]; elements: Record<string, string> };
+/** 🆕 `UNION-HARD-PLAN-GRADE`(2026-12-09 · 사용자 「보스별 로드급, 타일런트급, 헬레틱을 선택」) — 보스 등급 · HP 기본값 = 등급의 크기 줄
+ *  (로드 = 보통 · 타일런트 · 헬레틱 = 큰 — 하드 1·2·3단계 998.56 / 1,497.84 / 2,924.45억 · 1,508.42 / 2,262.63 / 3,492.31억 = `HARD_HP`). 고르지 않은 보스 = 받은 크기 그대로. */
+export type HardPlanGrade = "lord" | "tyrant" | "heretic";
+export const HARD_PLAN_GRADES: readonly { code: HardPlanGrade; label: string; size: HardBossClass }[] = [
+  { code: "lord", label: "로드", size: "normal" },
+  { code: "tyrant", label: "타일런트", size: "big" },
+  { code: "heretic", label: "헬레틱", size: "big" },
+];
+export type HardPlanEdits = {
+  names: Record<string, string>; hp: Record<string, string>; order: string[]; elements: Record<string, string>; grades: Record<string, HardPlanGrade>;
+};
 /** 빈 고친 값. */
-export const hardPlanNoEdits = (): HardPlanEdits => ({ names: {}, hp: {}, order: [], elements: {} });
+export const hardPlanNoEdits = (): HardPlanEdits => ({ names: {}, hp: {}, order: [], elements: {}, grades: {} });
 /** 🆕 `-BOSSCFG` 화면 열 차례 — `order` 에 있는 보스가 그 차례로 먼저 · 없는 보스는 받은 차례 그대로 뒤에(⏹ 버리기 — 새 보스가 사라진다). */
 export function hardPlanOrderedOf<T extends { elementId: string }>(bosses: readonly T[], order: readonly string[]): T[] {
   const rank = new Map(order.map((id, i) => [id, i] as const));
@@ -614,10 +624,16 @@ export function hardPlanEditsOf(raw: string | null, o: { unionId: string; season
       if (known.has(el) && typeof to === "string" && HARD_PLAN_WEAK_KEYS.includes(to)) out.elements[el] = to;
     }
   }
+  if (isObj(v.grades)) {
+    for (const [el, g] of Object.entries(v.grades)) {
+      const hit = HARD_PLAN_GRADES.find((x) => x.code === g);
+      if (known.has(el) && hit) out.grades[el] = hit.code;
+    }
+  }
   return out;
 }
 export function hardPlanEditsText(o: { unionId: string; seasonId: number; edits: HardPlanEdits }): string {
-  return JSON.stringify({ unionId: o.unionId, seasonId: o.seasonId, names: o.edits.names, hp: o.edits.hp, order: o.edits.order, elements: o.edits.elements });
+  return JSON.stringify({ unionId: o.unionId, seasonId: o.seasonId, names: o.edits.names, hp: o.edits.hp, order: o.edits.order, elements: o.edits.elements, grades: o.edits.grades });
 }
 
 /* ── ㉸ 계산 결과 저장 글자 — 🆕 `UNION-HARD-PLAN-RESULT-KEEP`(2026-12-08 · 사용자 「새로고침하니까 테트리스 탭의 딜량의 테두리가 사라져」) ──

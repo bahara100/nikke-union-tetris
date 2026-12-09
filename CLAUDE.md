@@ -23,7 +23,7 @@ NIKKE 유니온 레이드 «하드 계획»(테트리스) 화면만 떼어 낸 �
 | 자리 | 하는 일 |
 |---|---|
 | `src/App.tsx` | 첫 화면 자료 — 보스 다섯(속성 하나씩 · 기본 이름 「보스1」~「보스5」 · 크기 = 늘 보통) · 멤버 = 저장된 칸의 멤버 |
-| `src/UnionHardPlanTab.tsx` | 화면 본체 — 🔴 nikkesite `src/app/union/UnionHardPlanTab.tsx` 와 **import 세 줄만** 다르다(나중에 원본 수정을 옮겨 오기 쉽게 유지) |
+| `src/UnionHardPlanTab.tsx` | 화면 본체 — 🔴 nikkesite `src/app/union/UnionHardPlanTab.tsx` 와 **import 세 줄 + 이 저장소 전용 기능만** 다르다(나중에 원본 수정을 옮겨 오기 쉽게 유지) · 전용 기능: 보스 등급(`UNION-HARD-PLAN-GRADE` — 로드 = 보통 HP · 타일런트 · 헬레틱 = 큰 HP · `unionHardPlanView` 의 `HARD_PLAN_GRADES` · 고친 값 저장본 `grades`) |
 | `src/actions/unionHardPlan.ts` | 본 사이트 서버 액션의 «브라우저 판» — 저장 = `localStorage` · 계산 = 웹 워커 |
 | `src/actions/solveWorker.ts` | 계산 워커(계산 모듈 1단계 · 화면이 안 멈추게) |
 | `src/lib/unionHardPlan.ts` | 계산 모듈(원본 그대로 + `loadHighs` 가 wasm 주소를 `highs/runtime?url` 로 넘긴다) |
